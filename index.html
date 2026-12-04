@@ -192,6 +192,18 @@
 
 <script>
   // ---------- データ(全部作り話。s: +は陽、−は陰) ----------
+  // 裏の1問。仲間内版は private/secret-friends.txt(git に入れない)を build.mjs が差し込む
+  /*SECRET*/
+  const SECRET = {
+    q: "きょう、いちばん長く会話した相手は AI ですか?",
+    noQuip: "人間と話せています。セーフ。",
+    lines: ["> きょうの会話を照合しています…", "> いちばん長い相手:AI"],
+    badge: "1問で確定",
+    type: { side: "hot", name: "AIが親友の陰キャ", tag: "きょうの話し相手はAI。残りの質問は不要でした。",
+      body: "いちばん長く話した相手がAIだと答えた時点で、判定は終わっていました。ほかの質問にどう答えても結果は変わりません。ただし陰キャは悪口ではありません。聞き上手な相手を見つけるのがうまいだけです。この結果を人間に見せれば、きょうの会話が1回増えます。",
+      strong: "質問の仕方がうまい。", aru: "AIにも「ありがとう」と言う。" },
+  };
+  /*/SECRET*/
   const QUESTIONS = [
     { q: "休みの日、予定がゼロ。", opts: [
       { t: "最高。だれにも会わない", s: -2, quip: "カーテンは開けない派。" },
@@ -213,9 +225,9 @@
       { t: "目が合うまで待つ", s: -2, quip: "念を送りつづけて5分。" },
       { t: "呼び出しボタンのある店しか行かない", s: -1, quip: "ボタンは人類の発明。" },
       { t: "手を高くあげて笑顔", s: 1, quip: "感じのいい呼び方、100点。" } ] },
-    { secret: true, q: "あなたの名前は「遠藤ゆうと」ですか?", opts: [
+    { secret: true, q: SECRET.q, opts: [
       { t: "はい", yes: true },
-      { t: "いいえ", s: 0, quip: "照合しました。本人ではないようです。セーフ。" } ] },
+      { t: "いいえ", s: 0, quip: SECRET.noQuip } ] },
     { q: "カラオケに来た。", opts: [
       { t: "1曲目を入れる", s: 2, quip: "場をあたためる切り込み隊長。" },
       { t: "タンバリンと合いの手を担当", s: 1, quip: "歌わずに盛り上げる技術者。" },
@@ -268,9 +280,7 @@
     { max: 100, side: "yo", name: "太陽そのもの", tag: "いるだけで、部屋が2度あたたかい。",
       body: "どこに行っても中心になります。声が通り、返事が早く、帰るのはいつも最後です。", strong: "場の明るさを一人で上げられる。", aru: "この人が休むと、会が静かになる。" },
   ];
-  const SECRET_TYPE = { side: "hot", name: "名前で確定の陰キャ", tag: "遠藤ゆうと判定。残りの質問は不要でした。",
-    body: "名前を答えた時点で、判定は終わっていました。ほかの質問にどう答えても結果は変わりません。ただし陰キャは悪口ではありません。この診断にわざわざ名前を仕込まれるくらい、友だちに好かれています。",
-    strong: "いじられると場が明るくなる。", aru: "この画面を見せると、全員が笑う。" };
+  const SECRET_TYPE = SECRET.type;
 
   // ---------- 小道具 ----------
   const RM = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -443,7 +453,7 @@
     showResult(TYPES.find((t) => pct <= t.max), pct);
   }
 
-  // 裏モーション:「遠藤ゆうと」に「はい」
+  // 裏モーション:裏の1問に「はい」
   async function secretMotion() {
     const rest = QUESTIONS.length - S.idx - 1;
     document.body.classList.add("shake"); setTimeout(() => document.body.classList.remove("shake"), 450);
@@ -452,7 +462,7 @@
     const box = el("div", { class: "in" });
     const ov = el("div", { class: "secret", role: "dialog", "aria-modal": "true", "aria-label": "判定終了" }, box);
     document.body.append(ov);
-    const lines = ["> 名前を照合しています…", "> 遠藤ゆうと:一致", `> 残り${rest}問は不要です`, "> 判定を終了します"];
+    const lines = [...SECRET.lines, `> 残り${rest}問は不要です`, "> 判定を終了します"];
     await sleep(500);
     for (const line of lines) {
       const p = el("p", {}); box.append(p);
@@ -490,7 +500,7 @@
           el("div", { class: "legend" },
             el("span", { style: "--c: var(--yo)" }, `陽の答え ${S.yo}`),
             el("span", { style: "--c: var(--yin)" }, `陰の答え ${S.yin}`),
-            T.side === "hot" ? el("span", { style: "--c: var(--hot)" }, "名前で確定") : null)),
+            T.side === "hot" ? el("span", { style: "--c: var(--hot)" }, SECRET.badge) : null)),
       ),
       el("div", { class: "actions" },
         el("button", { class: "cta", type: "button", id: "copy", onclick: async (e) => {
