@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="全11問・約1分。針が振れて陽キャ度が出る遊びの診断。ひとつだけ、答えると即アウトの質問がある。">
+<meta property="og:title" content="陰キャ陽キャ診断">
+<meta property="og:description" content="全11問・約1分。針が振れて陽キャ度が出る遊びの診断。ひとつだけ、答えると即アウトの質問がある。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://before-ai.github.io/inkya-youkya/">
+<meta name="twitter:card" content="summary">
+<title>陰キャ陽キャ診断</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<style>
+  /* レイアウト: スマホ幅の1カラム。上に計器(針)、下に質問。夜(陰)の地に、陽の黄色が差す1テーマ */
+  :root {
+    color-scheme: dark;
+    --night: #15142e;
+    --panel: #201f44;
+    --line: #3a3870;
+    --ink: #f6f1e4;
+    --muted: #aeabd6;
+    --yin: #7b6cff;
+    --yo: #ffc31f;
+    --hot: #ff5a3c;
+    --t: 0.5;
+    --display: "Dela Gothic One", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    --body: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--night); }
+  body {
+    margin: 0; background: var(--night); color: var(--ink);
+    font: 500 16px/1.7 var(--body);
+    padding-block: 14px 40px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    overflow-x: hidden;
+  }
+  .wrap { max-width: 460px; margin: 0 auto; display: grid; gap: 14px; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .brand { font: 400 0.95rem/1 var(--display); letter-spacing: 0.04em; }
+  .brand .a { color: var(--yin); } .brand .b { color: var(--yo); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .mute { background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: 0.82rem; color: var(--muted); min-height: 36px; }
+
+  /* 計器 */
+  .gauge { position: relative; }
+  .gauge::before {
+    content: ""; position: absolute; left: 50%; bottom: -10%; width: 90%; aspect-ratio: 1; transform: translateX(-50%);
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--yin), var(--yo) calc(var(--t) * 100%)) 0%, transparent 70%);
+    opacity: 0.32; pointer-events: none; transition: opacity .4s;
+  }
+  .gauge svg { display: block; width: 100%; height: auto; position: relative; }
+  .gauge text { font-family: var(--display); fill: var(--ink); }
+  #needle { transform-origin: 150px 150px; transform: rotate(0deg); transition: transform .7s cubic-bezier(.34,1.56,.64,1); }
+  #needle.idle { animation: idle 3.2s ease-in-out infinite; }
+  #needle.wild { animation: wild .5s ease-in-out infinite; }
+  #needle.slam { transition: transform .18s cubic-bezier(.6,0,1,.4); }
+  #needle.buzz { animation: buzz .09s linear infinite; }
+  @keyframes idle { 0%,100% { transform: rotate(-14deg); } 50% { transform: rotate(14deg); } }
+  @keyframes wild { 0% { transform: rotate(-78deg); } 50% { transform: rotate(78deg); } 100% { transform: rotate(-78deg); } }
+  @keyframes buzz { 0% { transform: rotate(-90deg); } 50% { transform: rotate(-86deg); } 100% { transform: rotate(-90deg); } }
+  .pop {
+    position: absolute; left: 50%; top: 38%; font: 400 1.5rem/1 var(--display); white-space: nowrap;
+    transform: translate(-50%, 0); animation: pop .9s ease-out forwards; pointer-events: none;
+  }
+  .pop.yo { color: var(--yo); } .pop.yin { color: var(--yin); } .pop.zero { color: var(--muted); }
+  @keyframes pop { 0% { opacity: 0; transform: translate(-50%, 16px) scale(.6); } 20% { opacity: 1; transform: translate(-50%, 0) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -46px) scale(1); } }
+
+  /* 画面 */
+  #app { display: grid; gap: 14px; min-width: 0; }
+  h1 { font: 400 clamp(2rem, 9.4vw, 2.7rem)/1.2 var(--display); margin: 0; text-wrap: balance; }
+  h1 .a { color: var(--yin); } h1 .b { color: var(--yo); }
+  .lead { margin: 0; color: var(--muted); }
+  .cta {
+    background: var(--yo); color: #1a1500; border: 0; border-radius: 14px; padding: 16px 20px; min-height: 58px;
+    font: 400 1.15rem/1.2 var(--display); box-shadow: 0 6px 0 #a67700; transition: transform .08s, box-shadow .08s;
+  }
+  .cta:active { transform: translateY(4px); box-shadow: 0 2px 0 #a67700; }
+  .ghost { background: transparent; border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; min-height: 48px; font-weight: 700; }
+  .small { font-size: 0.85rem; color: var(--muted); margin: 0; }
+
+  .dots { display: flex; gap: 5px; }
+  .dots i { flex: 1; height: 8px; border-radius: 4px; background: var(--line); transition: background .3s, transform .3s; }
+  .dots i.yo { background: var(--yo); } .dots i.yin { background: var(--yin); } .dots i.zero { background: var(--muted); } .dots i.hot { background: var(--hot); }
+  .dots i.now { transform: scaleY(1.6); background: var(--ink); }
+  .qhead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .qno { font: 400 0.95rem/1 var(--display); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .combo { font: 400 0.95rem/1 var(--display); min-height: 1em; }
+  .combo.yo { color: var(--yo); } .combo.yin { color: var(--yin); }
+  .combo.on { animation: bump .35s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes bump { 0% { transform: scale(.4); } 100% { transform: scale(1); } }
+  h2.q { font: 900 1.4rem/1.45 var(--body); margin: 0; text-wrap: balance; word-break: auto-phrase; min-height: 2.9em; }
+  .opts { display: grid; gap: 10px; }
+  .opt {
+    display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: center; text-align: left;
+    background: var(--panel); border: 2px solid var(--line); border-radius: 14px; padding: 12px 14px; min-height: 58px;
+    font-weight: 700; line-height: 1.45; transition: transform .1s, border-color .2s, background .2s, opacity .2s;
+  }
+  .opt .k { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--night); font: 400 0.9rem/1 var(--display); color: var(--muted); }
+  .opt:not(:disabled):hover { border-color: var(--muted); }
+  .opt:not(:disabled):active { transform: scale(.97); }
+  .opt:disabled { cursor: default; opacity: .38; }
+  .opt.picked { opacity: 1; animation: bump .3s cubic-bezier(.34,1.56,.64,1); }
+  .opt.picked.yo { border-color: var(--yo); background: color-mix(in oklab, var(--panel), var(--yo) 16%); }
+  .opt.picked.yin { border-color: var(--yin); background: color-mix(in oklab, var(--panel), var(--yin) 22%); }
+  .opt.picked.zero { border-color: var(--muted); }
+  .opt.picked.yo .k { background: var(--yo); color: #1a1500; }
+  .opt.picked.yin .k { background: var(--yin); color: #fff; }
+  .quip { min-height: 1.7em; margin: 0; font-weight: 700; }
+  .quip.yo { color: var(--yo); } .quip.yin { color: var(--yin); } .quip.zero { color: var(--muted); }
+
+  .wait { font: 400 1.6rem/1.3 var(--display); text-align: center; margin: 18px 0; }
+  .wait span { animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
+
+  /* 結果 */
+  .card { background: var(--panel); border: 2px solid var(--line); border-radius: 18px; padding: 18px; display: grid; gap: 14px; min-width: 0; animation: rise .5s cubic-bezier(.2,.9,.3,1.2); }
+  @keyframes rise { 0% { transform: translateY(24px) scale(.96); } 100% { transform: none; } }
+  .card.yo { border-color: var(--yo); } .card.yin { border-color: var(--yin); } .card.hot { border-color: var(--hot); }
+  .eyebrow { margin: 0; font: 400 0.85rem/1 var(--display); color: var(--muted); letter-spacing: .08em; }
+  .tname { font: 400 clamp(1.7rem, 8.4vw, 2.4rem)/1.2 var(--display); margin: 0; text-wrap: balance; }
+  .card.yo .tname { color: var(--yo); } .card.yin .tname { color: var(--yin); } .card.hot .tname { color: var(--hot); }
+  .tag { margin: 0; font-weight: 700; }
+  .split { display: grid; gap: 6px; }
+  .split .nums { display: flex; justify-content: space-between; font: 400 1rem/1 var(--display); font-variant-numeric: tabular-nums; }
+  .split .nums b { font-weight: 400; } .split .nums .yin { color: var(--yin); } .split .nums .yo { color: var(--yo); }
+  .split .nums .big { font-size: 1.9rem; }
+  .bar { height: 14px; border-radius: 7px; background: var(--yin); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; margin-left: auto; background: var(--yo); border-radius: 7px 0 0 7px; transition: width 1.2s cubic-bezier(.2,.8,.2,1); }
+  .body { margin: 0; }
+  dl { margin: 0; display: grid; gap: 8px; }
+  dl div { display: grid; grid-template-columns: 5.2em 1fr; gap: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+  dt { font-weight: 900; color: var(--muted); } dd { margin: 0; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.82rem; color: var(--muted); }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; background: var(--c); }
+  .actions { display: grid; gap: 10px; }
+  textarea.copybox { width: 100%; background: var(--night); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font: inherit; }
+
+  /* 裏モーション */
+  .secret { position: fixed; inset: 0; z-index: 20; background: #000; display: grid; place-items: center; padding: 24px; animation: flash .5s ease-out; }
+  @keyframes flash { 0% { background: #fff; } 30% { background: var(--hot); } 100% { background: #000; } }
+  .secret .in { max-width: 420px; width: 100%; display: grid; gap: 16px; justify-items: start; }
+  .secret p { margin: 0; font: 700 1.1rem/1.6 ui-monospace, "SF Mono", Menlo, monospace; color: #9dffb0; min-height: 1.6em; }
+  .stamp {
+    justify-self: center; margin: 14px 0; padding: 10px 22px; border: 7px solid var(--hot); border-radius: 12px; color: var(--hot);
+    font: 400 clamp(2.2rem, 12vw, 3.4rem)/1.1 var(--display); transform: rotate(-8deg); white-space: nowrap;
+    animation: stamp .38s cubic-bezier(.2,1.6,.4,1);
+  }
+  @keyframes stamp { 0% { transform: rotate(-8deg) scale(4); opacity: 0; } 60% { opacity: 1; } 100% { transform: rotate(-8deg) scale(1); } }
+  .secret .cta { justify-self: stretch; }
+  body.shake { animation: shake .4s linear; }
+  @keyframes shake { 0%,100% { transform: none; } 20% { transform: translate(-7px, 3px); } 40% { transform: translate(6px, -4px); } 60% { transform: translate(-5px, -2px); } 80% { transform: translate(4px, 3px); } }
+
+  #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30; }
+  .foot { font-size: 0.8rem; color: var(--muted); margin: 6px 0 0; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div class="wrap">
+  <div class="top">
+    <span class="brand"><span class="a">陰キャ</span><span class="b">陽キャ</span>診断</span>
+    <button class="mute" id="mute" type="button" aria-pressed="false">音を切る</button>
+  </div>
+
+  <div class="gauge" id="gauge" aria-hidden="true">
+    <svg viewBox="0 0 300 172" role="img">
+      <defs>
+        <linearGradient id="arc" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stop-color="#7b6cff"/><stop offset=".5" stop-color="#d9d4ff"/><stop offset="1" stop-color="#ffc31f"/>
+        </linearGradient>
+      </defs>
+      <path d="M30 150 A120 120 0 0 1 270 150" fill="none" stroke="#3a3870" stroke-width="22" stroke-linecap="round"/>
+      <path d="M30 150 A120 120 0 0 1 270 150" fill="none" stroke="url(#arc)" stroke-width="14" stroke-linecap="round"/>
+      <g id="ticks" stroke="#15142e" stroke-width="3"></g>
+      <text x="84" y="122" font-size="24" text-anchor="middle" style="fill:#7b6cff">陰</text>
+      <text x="216" y="122" font-size="24" text-anchor="middle" style="fill:#ffc31f">陽</text>
+      <g id="needle" class="idle">
+        <path d="M150 150 L145 142 L150 44 L155 142 Z" fill="#f6f1e4"/>
+        <circle cx="150" cy="150" r="13" fill="#f6f1e4"/>
+        <circle cx="150" cy="150" r="5" fill="#ff5a3c"/>
+      </g>
+    </svg>
+  </div>
+
+  <main id="app" aria-live="polite"></main>
+
+  <p class="foot">遊びの診断です。心理学の根拠はなく、どちらが上という話でもありません。記録はこの端末の中だけに残ります。</p>
+</div>
+
+<script>
+  // ---------- データ(全部作り話。s: +は陽、−は陰) ----------
+  const QUESTIONS = [
+    { q: "休みの日、予定がゼロ。", opts: [
+      { t: "最高。だれにも会わない", s: -2, quip: "カーテンは開けない派。" },
+      { t: "すぐだれかを誘う", s: 2, quip: "予定ゼロを30分で埋める人。" },
+      { t: "とりあえず外に出る", s: 1, quip: "外に出れば何か起きる理論。" },
+      { t: "昼まで寝てから考える", s: -1, quip: "考えた結果、もう一回寝る。" } ] },
+    { q: "友だちから急に電話がきた。", opts: [
+      { t: "ワンコールで出る", s: 2, quip: "「もしもーし!」の声が大きい。" },
+      { t: "鳴りやむのを待って「どした?」と送る", s: -2, quip: "電話は文字で返すもの。" },
+      { t: "深呼吸してから出る", s: -1, quip: "出るまでに心の準備が3秒いる。" },
+      { t: "出て、そのまま1時間しゃべる", s: 2, quip: "用件は最初の2分で終わっている。" } ] },
+    { q: "大人数の食事会。どこに座る?", opts: [
+      { t: "いちばん端", s: -2, quip: "壁は裏切らない。" },
+      { t: "ど真ん中", s: 2, quip: "全方向と会話できる席。" },
+      { t: "出口にいちばん近い席", s: -1, quip: "帰り道を先に確保する慎重派。" },
+      { t: "注文をまとめやすい席", s: 1, quip: "気づいたら幹事をやっている。" } ] },
+    { q: "店員さんを呼びたい。", opts: [
+      { t: "「すみませーん!」が店じゅうに通る", s: 2, quip: "一発で3人ふり向く声。" },
+      { t: "目が合うまで待つ", s: -2, quip: "念を送りつづけて5分。" },
+      { t: "呼び出しボタンのある店しか行かない", s: -1, quip: "ボタンは人類の発明。" },
+      { t: "手を高くあげて笑顔", s: 1, quip: "感じのいい呼び方、100点。" } ] },
+    { secret: true, q: "あなたの名前は「遠藤ゆうと」ですか?", opts: [
+      { t: "はい", yes: true },
+      { t: "いいえ", s: 0, quip: "照合しました。本人ではないようです。セーフ。" } ] },
+    { q: "カラオケに来た。", opts: [
+      { t: "1曲目を入れる", s: 2, quip: "場をあたためる切り込み隊長。" },
+      { t: "タンバリンと合いの手を担当", s: 1, quip: "歌わずに盛り上げる技術者。" },
+      { t: "ドリンクバーを往復して時間をかせぐ", s: -2, quip: "メロンソーダ、本日5杯目。" },
+      { t: "曲を探しつづけて終わる", s: -1, quip: "「いま探してる」で2時間。" } ] },
+    { q: "集合写真をとることになった。", opts: [
+      { t: "真ん中でポーズ", s: 2, quip: "ピースの角度が決まっている。" },
+      { t: "はしっこで控えめに", s: -1, quip: "半分だけ写るのが定位置。" },
+      { t: "「とるよ」と撮影係にまわる", s: -2, quip: "写らないための最善手。" },
+      { t: "全力の変顔", s: 1, quip: "あとで見返して一番笑われる係。" } ] },
+    { q: "グループLINEが盛り上がっている。", opts: [
+      { t: "即レスとスタンプ連打", s: 2, quip: "会話の半分はこの人。" },
+      { t: "読むだけ読む", s: -1, quip: "全部読んでいる。全部。" },
+      { t: "通知はとっくに切ってある", s: -2, quip: "未読 99+ の落ち着き。" },
+      { t: "新しい話題をふる", s: 1, quip: "流れを作る側。" } ] },
+    { q: "エレベーターで知り合いと2人きり。", opts: [
+      { t: "こっちから話しかける", s: 2, quip: "沈黙を3秒で終わらせる。" },
+      { t: "スマホを見る(何も見ていない)", s: -2, quip: "ホーム画面を左右に動かすだけ。" },
+      { t: "階数の表示を見つめる", s: -1, quip: "あと4階。あと3階。" },
+      { t: "会釈して、天気の話", s: 1, quip: "天気は万能。" } ] },
+    { q: "自分の誕生日は?", opts: [
+      { t: "盛大に祝われたい", s: 2, quip: "主役の日は主役をやる。" },
+      { t: "少人数でしみじみ", s: -1, quip: "3人までがちょうどいい。" },
+      { t: "だれにも気づかれず過ぎてほしい", s: -2, quip: "0時ちょうどの通知がこわい。" },
+      { t: "自分で会をひらく", s: 2, quip: "祝われる前に祝わせる行動力。" } ] },
+    { q: "帰り道。「もう一軒いく?」", opts: [
+      { t: "「いく!」", s: 2, quip: "返事が早すぎる。" },
+      { t: "「明日早いんで」", s: -2, quip: "明日の予定は、寝ること。" },
+      { t: "みんなの顔を見て決める", s: -1, quip: "帰る人が出るのを待っている。" },
+      { t: "言い出したのは自分", s: 2, quip: "夜はこれから。" } ] },
+  ];
+  const SCORED = QUESTIONS.filter((q) => !q.secret).length; // 10問
+  const MAX = SCORED * 2;
+
+  const TYPES = [
+    { max: 12, side: "yin", name: "深海の陰キャ", tag: "光の届かない場所が、いちばん落ち着く。",
+      body: "ひとりの時間を完全に使いこなしています。静かな部屋と好きなものがあれば満タンになれる人です。", strong: "集中が切れない。好きな話なら一晩できる。", aru: "「行けたら行く」は、行かない。" },
+    { max: 25, side: "yin", name: "窓ぎわの陰キャ", tag: "教室のすみから、全部見えている。",
+      body: "前には出ませんが、だれが何を言ったかは全部おぼえています。観察の量がちがいます。", strong: "人の変化にいちばん早く気づく。", aru: "心の中のツッコミは、だれよりも速い。" },
+    { max: 38, side: "yin", name: "かくれ陰キャ", tag: "外では話せる。帰ってから倒れる。",
+      body: "その場はちゃんと回せます。ただし家に着いた瞬間に電池が切れます。充電は布団の中です。", strong: "空気を読んで合わせる力。", aru: "予定が流れると、ちょっとうれしい。" },
+    { max: 50, side: "yin", name: "陰よりのハーフ", tag: "仲のいい人の前でだけ、うるさい。",
+      body: "相手によって音量が変わります。3人までなら主役、10人をこえると背景になります。", strong: "深くせまい友だち付き合い。", aru: "初対面と3回目で別人と言われる。" },
+    { max: 62, side: "yo", name: "陽よりのハーフ", tag: "のれば陽キャ。つかれたら帰る。",
+      body: "盛り上がるのは好きですが、引きぎわも知っています。陰と陽の両方に友だちがいる通訳です。", strong: "どのグループにいても浮かない。", aru: "二次会は行く。三次会は行かない。" },
+    { max: 75, side: "yo", name: "場なれした陽キャ", tag: "知らない人が3人いても平気。",
+      body: "初対面でも会話が止まりません。場の空気を温めるのが自然にできるタイプです。", strong: "人と人をつなぐのがうまい。", aru: "店員さんと仲よくなって帰ってくる。" },
+    { max: 88, side: "yo", name: "天然ものの陽キャ", tag: "予定のない日が、落ち着かない。",
+      body: "人に会うほど元気になります。週末のカレンダーが埋まっていないと不安になる人です。", strong: "さそう力。まわりの予定はこの人が作る。", aru: "「とりあえず集まろ」が口ぐせ。" },
+    { max: 100, side: "yo", name: "太陽そのもの", tag: "いるだけで、部屋が2度あたたかい。",
+      body: "どこに行っても中心になります。声が通り、返事が早く、帰るのはいつも最後です。", strong: "場の明るさを一人で上げられる。", aru: "この人が休むと、会が静かになる。" },
+  ];
+  const SECRET_TYPE = { side: "hot", name: "名前で確定の陰キャ", tag: "遠藤ゆうと判定。残りの質問は不要でした。",
+    body: "名前を答えた時点で、判定は終わっていました。ほかの質問にどう答えても結果は変わりません。ただし陰キャは悪口ではありません。この診断にわざわざ名前を仕込まれるくらい、友だちに好かれています。",
+    strong: "いじられると場が明るくなる。", aru: "この画面を見せると、全員が笑う。" };
+
+  // ---------- 小道具 ----------
+  const RM = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, RM ? Math.min(ms, 80) : ms));
+  const app = document.getElementById("app");
+  const needle = document.getElementById("needle");
+  const gauge = document.getElementById("gauge");
+  const store = {
+    key: "inkya-youkya:v1",
+    load() { try { return JSON.parse(localStorage.getItem(this.key)) ?? {}; } catch { return {}; } },
+    save(o) { try { localStorage.setItem(this.key, JSON.stringify(o)); } catch {} },
+  };
+  function el(tag, attrs = {}, ...children) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") n.className = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v);
+    }
+    n.append(...children.filter((c) => c != null));
+    return n;
+  }
+  // 目盛り
+  (function ticks() {
+    const g = document.getElementById("ticks");
+    for (let i = 1; i < 10; i++) {
+      const a = Math.PI * (1 - i / 10), r1 = 113, r2 = 127;
+      const l = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      l.setAttribute("x1", 150 + r1 * Math.cos(a)); l.setAttribute("y1", 150 - r1 * Math.sin(a));
+      l.setAttribute("x2", 150 + r2 * Math.cos(a)); l.setAttribute("y2", 150 - r2 * Math.sin(a));
+      g.append(l);
+    }
+  })();
+  function setT(t) { // 0=陰 1=陽
+    t = Math.max(0, Math.min(1, t));
+    document.documentElement.style.setProperty("--t", t);
+    needle.style.transform = `rotate(${-90 + 180 * t}deg)`;
+  }
+  function needleMode(mode) { needle.classList.remove("idle", "wild", "slam", "buzz"); if (mode) needle.classList.add(mode); }
+  function pop(text, dir) {
+    const p = el("div", { class: "pop " + dir }, text);
+    gauge.append(p); setTimeout(() => p.remove(), 950);
+  }
+
+  // ---------- 音(合成音。クリックのあとにだけ鳴らす) ----------
+  let ac = null, muted = false;
+  function audio() {
+    if (muted) return null;
+    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); return ac; } catch { return null; }
+  }
+  function tone(freq, dur, { type = "square", vol = 0.07, at = 0, to = null } = {}) {
+    const c = audio(); if (!c) return;
+    try {
+      const o = c.createOscillator(), g = c.createGain(), t0 = c.currentTime + at;
+      o.type = type; o.frequency.setValueAtTime(freq, t0);
+      if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+      g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g).connect(c.destination); o.start(t0); o.stop(t0 + dur + 0.02);
+    } catch {}
+  }
+  const sfx = {
+    yo(combo) { const b = 523 * Math.pow(1.06, Math.min(combo, 8)); [0, 4, 7, 12].forEach((s, i) => tone(b * Math.pow(2, s / 12), 0.12, { at: i * 0.06, type: "square", vol: 0.06 })); },
+    yin(combo) { const b = 330 / Math.pow(1.05, Math.min(combo, 8)); [0, -3, -7].forEach((s, i) => tone(b * Math.pow(2, s / 12), 0.22, { at: i * 0.09, type: "sine", vol: 0.12 })); },
+    zero() { tone(440, 0.1, { type: "triangle", vol: 0.1 }); tone(660, 0.14, { type: "triangle", vol: 0.1, at: 0.1 }); },
+    start() { [392, 523, 659, 784].forEach((f, i) => tone(f, 0.14, { at: i * 0.08 })); },
+    roll(ms) { const n = Math.floor(ms / 70); for (let i = 0; i < n; i++) tone(120 + (i % 2) * 40, 0.05, { at: i * 0.07, type: "sawtooth", vol: 0.03 + 0.05 * (i / n) }); },
+    fanfareYo() { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, 0.2, { at: i * 0.11, vol: 0.07 })); },
+    fanfareYin() { [440, 392, 330, 262, 330, 392].forEach((f, i) => tone(f, 0.3, { at: i * 0.15, type: "sine", vol: 0.13 })); },
+    alarm() { for (let i = 0; i < 6; i++) tone(i % 2 ? 620 : 880, 0.13, { at: i * 0.14, type: "sawtooth", vol: 0.06 }); },
+    type() { tone(1400, 0.03, { type: "square", vol: 0.03 }); },
+    doom() { tone(180, 1.1, { type: "sawtooth", vol: 0.16, to: 38 }); tone(90, 1.3, { type: "sine", vol: 0.25, to: 30 }); },
+  };
+  const muteBtn = document.getElementById("mute");
+  muteBtn.addEventListener("click", () => {
+    muted = !muted; muteBtn.setAttribute("aria-pressed", String(muted)); muteBtn.textContent = muted ? "音を出す" : "音を切る";
+  });
+
+  // ---------- 紙ふぶき ----------
+  const fx = document.getElementById("fx"), ctx = fx.getContext("2d");
+  let parts = [], raf = 0;
+  function burst(colors, n = 140) {
+    if (RM) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    fx.width = innerWidth * dpr; fx.height = innerHeight * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (let i = 0; i < n; i++) parts.push({
+      x: innerWidth / 2 + (Math.random() - 0.5) * 80, y: innerHeight * 0.32,
+      vx: (Math.random() - 0.5) * 13, vy: -Math.random() * 13 - 3, r: Math.random() * 6 + 3,
+      rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, c: colors[i % colors.length], life: 0 });
+    cancelAnimationFrame(raf); loop();
+  }
+  function loop() {
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    parts = parts.filter((p) => p.y < innerHeight + 20 && p.life < 260);
+    for (const p of parts) {
+      p.vy += 0.32; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.life++;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.c;
+      ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); ctx.restore();
+    }
+    if (parts.length) raf = requestAnimationFrame(loop); else ctx.clearRect(0, 0, innerWidth, innerHeight);
+  }
+
+  // ---------- 進行 ----------
+  let S = null;
+  const dirOf = (s) => (s > 0 ? "yo" : s < 0 ? "yin" : "zero");
+  const liveT = () => (S.sum + MAX) / (MAX * 2);
+
+  function dots(nowIdx) {
+    return el("div", { class: "dots", role: "img", "aria-label": `全${QUESTIONS.length}問の進み具合` },
+      ...QUESTIONS.map((_, i) => el("i", { class: (S.log[i] ?? "") + (i === nowIdx ? " now" : "") })));
+  }
+
+  function showStart() {
+    S = null; needleMode("idle"); document.documentElement.style.setProperty("--t", 0.5);
+    const last = store.load().last;
+    app.replaceChildren(
+      el("h1", {}, el("span", { class: "a" }, "陰キャ"), "か、", el("br"), el("span", { class: "b" }, "陽キャ"), "か。"),
+      el("p", { class: "lead" }, `全${QUESTIONS.length}問、1分。直感で答えると、針が止まった場所があなたです。`),
+      el("button", { class: "cta", type: "button", id: "start", onclick: () => { sfx.start(); begin(); } }, "診断をはじめる"),
+      last ? el("p", { class: "small" }, `前回の結果:${last.name}(陽キャ度 ${last.pct}%)`) : null,
+    );
+  }
+
+  function begin() {
+    S = { idx: 0, sum: 0, log: [], combo: 0, lastDir: null, yo: 0, yin: 0 };
+    needleMode(null); setT(0.5); showQ();
+  }
+
+  function showQ() {
+    const Q = QUESTIONS[S.idx];
+    const quip = el("p", { class: "quip" });
+    const combo = el("span", { class: "combo" });
+    const buttons = Q.opts.map((o, i) => el("button", { class: "opt", type: "button", id: `opt-${i}`, onclick: () => pick(o, i) },
+      el("span", { class: "k" }, "ABCD"[i]), el("span", {}, o.t)));
+    let locked = false;
+    async function pick(o, i) {
+      if (locked) return; locked = true;
+      buttons.forEach((b) => (b.disabled = true));
+      if (o.yes) { S.log[S.idx] = "hot"; buttons[i].classList.add("picked"); return secretMotion(); }
+      const dir = dirOf(o.s);
+      buttons[i].classList.add("picked", dir);
+      S.sum += o.s; S.log[S.idx] = dir;
+      if (dir !== "zero") { S[dir]++; S.combo = dir === S.lastDir ? S.combo + 1 : 1; S.lastDir = dir; }
+      setT(liveT());
+      quip.textContent = o.quip; quip.className = "quip " + dir;
+      if (dir === "zero") { sfx.zero(); pop("セーフ", "zero"); }
+      else {
+        pop((o.s > 0 ? "+" + o.s + " 陽" : "−" + -o.s + " 陰"), dir);
+        dir === "yo" ? sfx.yo(S.combo) : sfx.yin(S.combo);
+        if (S.combo >= 2) { combo.textContent = `${dir === "yo" ? "陽" : "陰"} ${S.combo}連続!`; combo.className = "combo on " + dir; }
+      }
+      await sleep(1150);
+      S.idx++;
+      S.idx < QUESTIONS.length ? showQ() : finish();
+    }
+    app.replaceChildren(
+      dots(S.idx),
+      el("div", { class: "qhead" }, el("span", { class: "qno" }, `Q${S.idx + 1} / ${QUESTIONS.length}`), combo),
+      el("h2", { class: "q" }, Q.q),
+      el("div", { class: "opts" }, ...buttons),
+      quip,
+    );
+  }
+
+  async function finish() {
+    const pct = Math.round(liveT() * 100);
+    app.replaceChildren(el("p", { class: "wait" }, "集計しています", el("span", {}, "…")));
+    needleMode("wild"); sfx.roll(2300);
+    await sleep(2400);
+    needleMode(null); setT(pct / 100);
+    showResult(TYPES.find((t) => pct <= t.max), pct);
+  }
+
+  // 裏モーション:「遠藤ゆうと」に「はい」
+  async function secretMotion() {
+    const rest = QUESTIONS.length - S.idx - 1;
+    document.body.classList.add("shake"); setTimeout(() => document.body.classList.remove("shake"), 450);
+    sfx.alarm();
+    needleMode("slam"); setT(0);
+    const box = el("div", { class: "in" });
+    const ov = el("div", { class: "secret", role: "dialog", "aria-modal": "true", "aria-label": "判定終了" }, box);
+    document.body.append(ov);
+    const lines = ["> 名前を照合しています…", "> 遠藤ゆうと:一致", `> 残り${rest}問は不要です`, "> 判定を終了します"];
+    await sleep(500);
+    for (const line of lines) {
+      const p = el("p", {}); box.append(p);
+      for (const ch of line) { p.textContent += ch; if (!RM) { sfx.type(); await sleep(34); } }
+      await sleep(420);
+    }
+    await sleep(300);
+    sfx.doom();
+    box.append(el("div", { class: "stamp" }, "陰キャ確定"));
+    document.body.classList.add("shake"); setTimeout(() => document.body.classList.remove("shake"), 450);
+    needleMode("buzz");
+    await sleep(900);
+    const go = el("button", { class: "cta", type: "button", id: "secret-go", onclick: () => { ov.remove(); needleMode(null); setT(0); showResult(SECRET_TYPE, 0); } }, "結果を見る");
+    box.append(go); go.focus();
+  }
+
+  function showResult(T, pct) {
+    const d = store.load(); d.last = { name: T.name, pct }; d.plays = (d.plays ?? 0) + 1; store.save(d);
+    const yoNum = el("b", { class: "yo big" }, "0%"), yinNum = el("b", { class: "yin" }, "100%"), fill = el("i");
+    const copyArea = el("div");
+    const text = `陰キャ陽キャ診断の結果は「${T.name}」。陽キャ度${pct}%・陰キャ度${100 - pct}%でした。`;
+    app.replaceChildren(
+      el("section", { class: "card " + T.side },
+        el("p", { class: "eyebrow" }, "診断結果"),
+        el("h2", { class: "tname", id: "result-name" }, T.name),
+        el("p", { class: "tag" }, T.tag),
+        el("div", { class: "split" },
+          el("div", { class: "nums" }, el("span", {}, "陰キャ度 ", yinNum), el("span", {}, "陽キャ度 ", yoNum)),
+          el("div", { class: "bar" }, fill)),
+        el("p", { class: "body" }, T.body),
+        el("dl", {},
+          el("div", {}, el("dt", {}, "強み"), el("dd", {}, T.strong)),
+          el("div", {}, el("dt", {}, "あるある"), el("dd", {}, T.aru))),
+        el("div", { class: "split" }, dots(-1),
+          el("div", { class: "legend" },
+            el("span", { style: "--c: var(--yo)" }, `陽の答え ${S.yo}`),
+            el("span", { style: "--c: var(--yin)" }, `陰の答え ${S.yin}`),
+            T.side === "hot" ? el("span", { style: "--c: var(--hot)" }, "名前で確定") : null)),
+      ),
+      el("div", { class: "actions" },
+        el("button", { class: "cta", type: "button", id: "copy", onclick: async (e) => {
+          try { await navigator.clipboard.writeText(text); e.currentTarget.textContent = "コピーしました"; }
+          catch { const ta = el("textarea", { class: "copybox", id: "copy-text", rows: "3", readonly: "", "aria-label": "結果の文" }); ta.value = text; copyArea.replaceChildren(ta); ta.focus(); ta.select(); }
+        } }, "結果の文をコピーする"),
+        copyArea,
+        el("button", { class: "ghost", type: "button", id: "again", onclick: () => { sfx.start(); begin(); } }, "もう一度やる"),
+      ),
+    );
+    // 数字を数え上げる
+    const t0 = performance.now(), dur = RM ? 1 : 1200;
+    requestAnimationFrame(() => { fill.style.width = pct + "%"; });
+    (function up(now) {
+      const k = Math.min(1, (now - t0) / dur), v = Math.round(pct * (1 - Math.pow(1 - k, 3)));
+      yoNum.textContent = v + "%"; yinNum.textContent = 100 - v + "%";
+      if (k < 1) requestAnimationFrame(up);
+    })(t0);
+    if (T.side === "yo") { sfx.fanfareYo(); burst(["#ffc31f", "#ff5a3c", "#f6f1e4", "#ffe58a"]); }
+    else if (T.side === "yin") { sfx.fanfareYin(); burst(["#7b6cff", "#d9d4ff", "#f6f1e4", "#4a3fd1"]); }
+    else { burst(["#ff5a3c", "#7b6cff", "#f6f1e4"], 90); }
+  }
+
+  showStart();
+</script>
+</body>
+</html>
